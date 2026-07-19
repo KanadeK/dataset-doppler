@@ -1,0 +1,9 @@
+name: Bug report
+description: Report a reproducible problem without sensitive data.
+body:
+  - type: textarea
+    attributes: { label: Steps to reproduce }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Expected and actual behavior }
+    validations: { required: true }
