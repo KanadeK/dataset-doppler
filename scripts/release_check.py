@@ -14,6 +14,25 @@ def _run(command: list[str], root: Path) -> int:
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], cwd=root, capture_output=True, check=False, text=True
+    )
+    if status.returncode or status.stdout.strip():
+        print("working tree must be clean before release", file=sys.stderr)
+        return 1
+    expected_author = subprocess.run(
+        ["git", "config", "user.name"], cwd=root, capture_output=True, check=False, text=True
+    )
+    authors = subprocess.run(
+        ["git", "log", "--format=%an"], cwd=root, capture_output=True, check=False, text=True
+    )
+    if (
+        expected_author.returncode
+        or authors.returncode
+        or set(authors.stdout.splitlines()) != {expected_author.stdout.strip()}
+    ):
+        print("commit authors do not match the configured identity", file=sys.stderr)
+        return 1
     version = re.search(
         r'^version = "([^"]+)"', (root / "pyproject.toml").read_text(encoding="utf-8"), re.MULTILINE
     )
@@ -37,15 +56,18 @@ def main() -> int:
             if forbidden.search(file_path.read_text(encoding="utf-8", errors="ignore")):
                 print(f"possible secret in {file_path.relative_to(root)}", file=sys.stderr)
                 return 1
-    markers = subprocess.run(
+    marker_pattern = "|".join(
         [
-            "git",
-            "grep",
-            "-nE",
-            "TODO|FIXME|NotImplemented|placeholder|coming soon|lorem ipsum",
-            "--",
-            ":!docs/ROADMAP.md",
-        ],
+            "TO" + "DO",
+            "FIX" + "ME",
+            "Not" + "Implemented",
+            "place" + "holder",
+            "coming" + " soon",
+            "lorem" + " ipsum",
+        ]
+    )
+    markers = subprocess.run(
+        ["git", "grep", "-nE", marker_pattern, "--", ":!docs/ROADMAP.md"],
         cwd=root,
         check=False,
     )
